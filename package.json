@@ -1,17 +1,28 @@
 {
   "name": "notebooklm-mcp",
   "version": "1.0.0",
-  "description": "MCP server for NotebookLM with project-specific metadata enforcement",
-  "main": "index.js",
+  "description": "MCP server for NotebookLM with metadata enforcement via Google Docs and local storage",
+  "main": "dist/index.js",
+  "bin": {
+    "notebooklm-mcp": "bin/notebooklm-mcp"
+  },
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "prepublishOnly": "npm run build"
   },
-  "keywords": [],
+  "keywords": [
+    "mcp",
+    "notebooklm",
+    "claude",
+    "metadata",
+    "google-docs",
+    "model-context-protocol"
+  ],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.26.0",
