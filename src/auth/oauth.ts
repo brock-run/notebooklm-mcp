@@ -62,6 +62,54 @@ export class OAuth2Manager {
     return Date.now() >= this.credentials.expiry_date
   }
 
+  async getValidToken(): Promise<string> {
+    if (!this.credentials) {
+      throw new Error('No credentials found. Run setup to authenticate.')
+    }
+
+    // Check if token is expired
+    if (!this.isTokenExpired()) {
+      return this.credentials.access_token
+    }
+
+    // Refresh token
+    await this.refreshAccessToken()
+
+    return this.credentials.access_token
+  }
+
+  private async refreshAccessToken(): Promise<void> {
+    if (!this.credentials) {
+      throw new Error('No credentials to refresh')
+    }
+
+    const response = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        client_id: CONFIG.oauth.clientId,
+        client_secret: CONFIG.oauth.clientSecret,
+        refresh_token: this.credentials.refresh_token,
+        grant_type: 'refresh_token'
+      })
+    })
+
+    if (!response.ok) {
+      throw new Error('Token refresh failed: ' + response.statusText)
+    }
+
+    const tokens: any = await response.json()
+
+    // Update credentials
+    this.credentials.access_token = tokens.access_token
+    this.credentials.expiry_date = Date.now() + (tokens.expires_in * 1000)
+
+    // Save updated credentials
+    this.saveCredentials(this.credentials)
+  }
+
   clearCredentials() {
     this.credentials = null
 

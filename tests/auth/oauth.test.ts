@@ -146,4 +146,75 @@ describe('OAuth2Manager', () => {
       expect(fs.existsSync(credPath)).toBe(false)
     })
   })
+
+  describe('token refresh', () => {
+    beforeEach(() => {
+      // Reset fetch mock before each test
+      if (global.fetch && jest.isMockFunction(global.fetch)) {
+        (global.fetch as jest.Mock).mockReset()
+      }
+    })
+
+    test('refreshes expired access token', async () => {
+      const credentials: Credentials = {
+        access_token: 'old-token',
+        refresh_token: 'test-refresh-token',
+        expiry_date: Date.now() - 1000, // Expired
+        token_type: 'Bearer'
+      }
+
+      oauth.saveCredentials(credentials)
+
+      // Mock fetch for token refresh
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          access_token: 'new-access-token',
+          expires_in: 3600
+        })
+      })
+
+      const newToken = await oauth.getValidToken()
+
+      expect(newToken).toBe('new-access-token')
+      expect(oauth.isTokenExpired()).toBe(false)
+    })
+
+    test('throws error if refresh fails', async () => {
+      const credentials: Credentials = {
+        access_token: 'old-token',
+        refresh_token: 'invalid-refresh-token',
+        expiry_date: Date.now() - 1000,
+        token_type: 'Bearer'
+      }
+
+      oauth.saveCredentials(credentials)
+
+      // Mock fetch failure
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        statusText: 'Bad Request'
+      })
+
+      await expect(oauth.getValidToken()).rejects.toThrow('Token refresh failed')
+    })
+
+    test('returns current token if not expired', async () => {
+      const credentials: Credentials = {
+        access_token: 'valid-token',
+        refresh_token: 'refresh-token',
+        expiry_date: Date.now() + 3600000, // Valid for 1 hour
+        token_type: 'Bearer'
+      }
+
+      oauth.saveCredentials(credentials)
+
+      const token = await oauth.getValidToken()
+
+      expect(token).toBe('valid-token')
+      // fetch should not be called
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+  })
 })
