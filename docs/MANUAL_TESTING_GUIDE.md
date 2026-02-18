@@ -445,3 +445,238 @@ grep -q "^\.env$" .gitignore && echo "✅ .env is gitignored" || echo "❌ WARNI
 ```bash
 echo ".env" >> .gitignore
 ```
+
+### Step 3: Obtain OAuth Tokens Manually (3 minutes)
+
+Since the server doesn't include an automated OAuth setup script, you'll manually obtain tokens using Google's OAuth 2.0 Playground.
+
+**Why manual tokens?** The OAuth2Manager in the codebase handles token refresh automatically, but initial token acquisition must be done manually using your OAuth credentials.
+
+**1. Open Google OAuth 2.0 Playground**
+
+Navigate to: https://developers.google.com/oauthplayground/
+
+**2. Configure with your OAuth credentials**
+
+1. Click the **gear icon (⚙️)** in the top-right corner
+2. Check the box **"Use your own OAuth credentials"**
+3. Enter your credentials from `.env`:
+   - **OAuth Client ID:** Paste your `GOOGLE_CLIENT_ID` value
+   - **OAuth Client Secret:** Paste your `GOOGLE_CLIENT_SECRET` value
+4. Click **"Close"**
+
+**3. Select API scopes**
+
+In the left panel under "Step 1: Select & authorize APIs", expand the following and check these scopes:
+
+**Required scopes:**
+- `https://www.googleapis.com/auth/cloud-platform` (Google Cloud Platform)
+- `https://www.googleapis.com/auth/documents` (Google Docs access)
+- `https://www.googleapis.com/auth/drive.readonly` (Read-only Drive access)
+
+**Note:** You can manually enter scopes in the "Input your own scopes" field if they're not listed.
+
+**4. Authorize APIs**
+
+1. Click the blue **"Authorize APIs"** button
+2. Select your Google account
+3. Review the requested permissions
+4. Click **"Allow"** to grant access
+5. You'll be redirected back to the OAuth Playground
+
+**5. Exchange authorization code for tokens**
+
+1. The authorization code will be automatically populated in "Step 2"
+2. Click the blue **"Exchange authorization code for tokens"** button
+3. The response will appear in the right panel with your tokens:
+
+```json
+{
+  "access_token": "ya29.a0AfH6SMBx...",
+  "expires_in": 3599,
+  "refresh_token": "1//0gK3...",
+  "scope": "https://www.googleapis.com/auth/cloud-platform ...",
+  "token_type": "Bearer"
+}
+```
+
+**6. Copy the tokens**
+
+You'll need both tokens in the next step:
+- **access_token:** The long string starting with `ya29.`
+- **refresh_token:** The long string starting with `1//`
+
+**7. Create credentials file manually**
+
+Create the credentials file in the expected location:
+
+```bash
+# Create directory if it doesn't exist
+mkdir -p ~/.notebooklm-mcp
+
+# Create credentials file with your tokens
+cat > ~/.notebooklm-mcp/credentials.json <<'EOF'
+{
+  "access_token": "paste-your-access-token-here",
+  "refresh_token": "paste-your-refresh-token-here",
+  "expiry_date": 1234567890000,
+  "token_type": "Bearer"
+}
+EOF
+```
+
+**Important:** Replace the placeholder values:
+- Replace `paste-your-access-token-here` with your actual access_token from the playground
+- Replace `paste-your-refresh-token-here` with your actual refresh_token from the playground
+- The `expiry_date` value will be updated automatically by the server on first use
+
+**8. Set secure file permissions**
+
+```bash
+chmod 600 ~/.notebooklm-mcp/credentials.json
+```
+
+This ensures only you can read/write the credentials file.
+
+**9. Verify credentials file was created**
+
+```bash
+ls -la ~/.notebooklm-mcp/credentials.json
+```
+
+**Expected output:**
+```
+-rw------- 1 user staff 456 Feb 17 10:30 /Users/user/.notebooklm-mcp/credentials.json
+```
+
+**✅ Pass Criteria:**
+- Credentials file exists at `~/.notebooklm-mcp/credentials.json`
+- File has restricted permissions (600 or `-rw-------`)
+- File is non-empty (size > 0 bytes)
+
+**Troubleshooting tips:**
+
+**Issue: "Error: invalid_client" in OAuth Playground**
+- **Cause:** Client ID or Client Secret is incorrect
+- **Solution:**
+  1. Double-check values in your `.env` file
+  2. Verify they match your `credentials.json` downloaded from Google Cloud Console
+  3. Ensure no extra spaces or quotes when copying
+
+**Issue: "Access blocked: This app's request is invalid"**
+- **Cause:** OAuth consent screen not configured properly
+- **Solution:**
+  1. Go to Google Cloud Console > APIs & Services > OAuth consent screen
+  2. Ensure app is published or your email is added as a test user
+  3. Verify redirect URIs include the OAuth Playground URI
+
+**Issue: No refresh_token in the response**
+- **Cause:** You've already authorized this app before
+- **Solution:**
+  1. Go to https://myaccount.google.com/permissions
+  2. Find "Google OAuth 2.0 Playground" and remove access
+  3. Return to OAuth Playground and start from Step 4 again
+
+**Issue: Scopes not available in the list**
+- **Cause:** Some APIs may not be enabled yet
+- **Solution:**
+  1. Manually enter the scope URLs in "Input your own scopes"
+  2. Ensure required APIs are enabled in Google Cloud Console
+
+**Issue: Cannot create credentials.json file**
+- **Cause:** Permission issues with home directory
+- **Solution:**
+  1. Check directory exists: `ls -la ~/ | grep notebooklm-mcp`
+  2. If permission denied, try: `sudo mkdir -p ~/.notebooklm-mcp && sudo chown $USER ~/.notebooklm-mcp`
+  3. Verify write access: `touch ~/.notebooklm-mcp/test.txt && rm ~/.notebooklm-mcp/test.txt`
+
+### Step 4: Verify Token Management (2 minutes)
+
+Now that you have credentials, verify they're stored correctly and understand how token refresh works.
+
+**1. Check stored credentials**
+
+View the credentials file contents:
+
+```bash
+cat ~/.notebooklm-mcp/credentials.json
+```
+
+**2. Expected JSON structure**
+
+Your credentials file should contain a JSON object with these fields:
+
+```json
+{
+  "access_token": "ya29.a0AfH6SMBx...",
+  "refresh_token": "1//0gK3...",
+  "token_type": "Bearer",
+  "expiry_date": 1234567890000
+}
+```
+
+**3. Verify required fields**
+
+Check that all required fields are present:
+
+```bash
+# This command checks for all required credential fields
+cat ~/.notebooklm-mcp/credentials.json | jq 'has("access_token") and has("refresh_token") and has("token_type") and has("expiry_date")'
+```
+
+**Expected output:** `true`
+
+**If you don't have `jq` installed:**
+```bash
+# Manual verification
+cat ~/.notebooklm-mcp/credentials.json | grep -q "access_token" && \
+cat ~/.notebooklm-mcp/credentials.json | grep -q "refresh_token" && \
+cat ~/.notebooklm-mcp/credentials.json | grep -q "token_type" && \
+cat ~/.notebooklm-mcp/credentials.json | grep -q "expiry_date" && \
+echo "✅ All required fields present" || \
+echo "❌ Missing required fields"
+```
+
+**Expected output:** `✅ All required fields present`
+
+**4. Optional: Test token refresh**
+
+The server automatically refreshes expired tokens, but you can test this manually:
+
+**Check current token expiry:**
+```bash
+# Extract expiry timestamp (milliseconds since epoch)
+cat ~/.notebooklm-mcp/credentials.json | jq '.expiry_date'
+```
+
+**Example output:** `1234567890000`
+
+**Convert to human-readable date:**
+```bash
+# macOS
+date -r $(cat ~/.notebooklm-mcp/credentials.json | jq '.expiry_date / 1000 | floor')
+
+# Linux
+date -d @$(cat ~/.notebooklm-mcp/credentials.json | jq '.expiry_date / 1000 | floor')
+```
+
+**Example output:** `Fri Feb 13 15:31:30 PST 2009`
+
+**Understanding token lifecycle:**
+- Access tokens typically expire after 1 hour
+- The server automatically refreshes tokens when they're within 5 minutes of expiring
+- Refresh tokens are long-lived (months to years) and used to obtain new access tokens
+- If refresh fails, you'll need to repeat the OAuth Playground process in Step 3
+
+**5. Verification complete checklist**
+
+Before proceeding to Phase 3, confirm:
+
+- [ ] Credentials file exists at `~/.notebooklm-mcp/credentials.json`
+- [ ] Credentials file contains all required fields: `access_token`, `refresh_token`, `token_type`, `expiry_date`
+- [ ] Credentials file has restricted permissions (not world-readable)
+- [ ] You understand that tokens auto-refresh (no manual intervention needed)
+
+**If all checks pass:** Authentication is fully configured! Proceed to Phase 3 for end-to-end workflow testing.
+
+**If any check fails:** Review the authentication flow in Step 3 or check file permissions.
