@@ -307,3 +307,141 @@ Before proceeding to Phase 2, verify that:
 **If all test cases pass:** The metadata validation logic is working correctly. Stop the MCP Inspector (Ctrl+C) and proceed to Phase 2.
 
 **If any test case fails:** Check the troubleshooting section or review the validator implementation in `src/validators/schema.ts`.
+
+---
+
+## Phase 2: Setup & Configuration (10-15 minutes)
+
+**Goal:** Set up OAuth2 authentication and integrate the NotebookLM MCP server with Claude Code.
+
+**What You'll Test:**
+- ✅ Google Cloud OAuth2 credentials created and configured
+- ✅ Environment variables properly set
+- ✅ MCP server integrated with Claude Code
+- ✅ OAuth flow completes successfully
+
+**Why This Matters:** OAuth authentication is required to interact with the NotebookLM API. This phase establishes the authentication foundation for end-to-end testing in Phase 3.
+
+### Step 1: Google Cloud Console Setup
+
+You need OAuth2 credentials from Google Cloud to authenticate with the NotebookLM API.
+
+**1. Create a Google Cloud Project (or use existing)**
+
+1. Go to https://console.cloud.google.com/
+2. Click **"Select a project"** dropdown (top left)
+3. Click **"New Project"**
+4. Enter project name: `NotebookLM MCP` (or your preference)
+5. Click **"Create"** and wait for project creation to complete
+
+**2. Enable Required APIs**
+
+1. In the Google Cloud Console, ensure your new project is selected
+2. Navigate to **"APIs & Services" > "Library"**
+3. Search for and enable these APIs:
+   - **NotebookLM API** (if available in your region)
+   - **Google Drive API** (for accessing NotebookLM data)
+4. Click **"Enable"** for each API
+
+**3. Create OAuth 2.0 Credentials**
+
+1. Navigate to **"APIs & Services" > "Credentials"**
+2. Click **"Create Credentials"** > **"OAuth client ID"**
+3. If prompted, configure the OAuth consent screen:
+   - User Type: **External**
+   - App name: `NotebookLM MCP Server`
+   - User support email: Your email
+   - Developer contact: Your email
+   - Click **"Save and Continue"** through remaining screens
+4. Back at "Create OAuth client ID":
+   - Application type: **Desktop app**
+   - Name: `NotebookLM MCP Desktop Client`
+   - Click **"Create"**
+
+**4. Download Credentials**
+
+1. After creation, a dialog appears with your credentials
+2. Click **"Download JSON"**
+3. Save the file as `credentials.json` in your project root directory:
+   ```bash
+   # Move downloaded file to project root
+   mv ~/Downloads/client_secret_*.json /path/to/notebooklm-mcp/credentials.json
+   ```
+
+**5. Configure Redirect URIs**
+
+1. In the credentials page, click your OAuth client ID
+2. Under **"Authorized redirect URIs"**, add:
+   - `http://localhost:3000/oauth2callback`
+3. Click **"Save"**
+
+### Step 2: Configure Environment
+
+Create a `.env` file in your project root to store configuration securely.
+
+**1. Create .env file**
+
+```bash
+cd /path/to/notebooklm-mcp
+touch .env
+```
+
+**2. Add required environment variables**
+
+Open `.env` in your editor and add:
+
+```env
+# Google OAuth2 Configuration
+GOOGLE_CLIENT_ID=your-client-id-here.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret-here
+
+# Optional: Set custom storage location
+# CREDENTIALS_PATH=~/.notebooklm-mcp/credentials.json
+# METADATA_STORE_PATH=~/.notebooklm-mcp/metadata-store.json
+```
+
+**3. Fill in your credentials**
+
+1. Open the `credentials.json` file you downloaded
+2. Copy the `client_id` value to `GOOGLE_CLIENT_ID` in `.env`
+3. Copy the `client_secret` value to `GOOGLE_CLIENT_SECRET` in `.env`
+
+**Example credentials.json structure:**
+```json
+{
+  "installed": {
+    "client_id": "123456789-abcdefg.apps.googleusercontent.com",
+    "client_secret": "GOCSPX-abc123def456",
+    "redirect_uris": ["http://localhost"]
+  }
+}
+```
+
+**4. Verify .env configuration**
+
+```bash
+# Check that .env file exists and has content
+cat .env | grep -v '^#' | grep -v '^$'
+```
+
+**Expected output:**
+```
+GOOGLE_CLIENT_ID=your-client-id-here.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret-here
+```
+
+**5. Security check**
+
+Verify that `.env` is gitignored:
+
+```bash
+# Check .gitignore includes .env
+grep -q "^\.env$" .gitignore && echo "✅ .env is gitignored" || echo "❌ WARNING: .env is NOT gitignored"
+```
+
+**Expected:** `✅ .env is gitignored`
+
+**If you see the warning:** Add `.env` to your `.gitignore` file immediately:
+```bash
+echo ".env" >> .gitignore
+```
