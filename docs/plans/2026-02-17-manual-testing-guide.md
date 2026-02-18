@@ -471,8 +471,7 @@ Append to the document:
 
 - Click on your OAuth client to edit
 - Add authorized redirect URIs:
-  - `http://localhost:3000/oauth/callback`
-  - `http://127.0.0.1:3000/oauth/callback`
+  - `http://localhost:3000/oauth2callback`
 - Click "Save"
 
 **Verification:**
@@ -486,10 +485,9 @@ You should have a `credentials.json` file with `client_id` and `client_secret`.
 
 ```bash
 cat > .env <<'EOF'
-# OAuth2 Credentials from Google Cloud Console
-OAUTH_CLIENT_ID=your-client-id-here.apps.googleusercontent.com
-OAUTH_CLIENT_SECRET=your-client-secret-here
-OAUTH_REDIRECT_URI=http://localhost:3000/oauth/callback
+# Google OAuth2 Configuration (matches src/config.ts)
+GOOGLE_CLIENT_ID=your-client-id-here.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret-here
 
 # Optional: Set custom storage location
 # CREDENTIALS_PATH=~/.notebooklm-mcp/credentials.json
@@ -510,9 +508,8 @@ nano .env  # or use your preferred editor
 **Example `.env` file:**
 
 ```
-OAUTH_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
-OAUTH_CLIENT_SECRET=GOCSPX-aBcDeFgHiJkLmNoPqRsTuVwXyZ
-OAUTH_REDIRECT_URI=http://localhost:3000/oauth/callback
+GOOGLE_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-aBcDeFgHiJkLmNoPqRsTuVwXyZ
 ```
 
 **Verification:**
