@@ -677,6 +677,220 @@ Before proceeding to Phase 3, confirm:
 - [ ] Credentials file has restricted permissions (not world-readable)
 - [ ] You understand that tokens auto-refresh (no manual intervention needed)
 
-**If all checks pass:** Authentication is fully configured! Proceed to Phase 3 for end-to-end workflow testing.
+**If all checks pass:** Authentication is fully configured! Proceed to Step 5 to integrate with Claude Code.
 
 **If any check fails:** Review the authentication flow in Step 3 or check file permissions.
+
+### Step 5: Claude Code Integration (3 minutes)
+
+Now that OAuth is configured, integrate the NotebookLM MCP server with Claude Code.
+
+**Goal:** Configure Claude Code to use the NotebookLM MCP server and verify all 14 tools are available.
+
+**1. Locate Claude Code MCP configuration**
+
+Claude Code stores MCP server configurations in a JSON file. The location depends on your operating system:
+
+```bash
+# macOS
+code ~/.config/Claude/claude_desktop_config.json
+
+# Linux
+code ~/.config/Claude/claude_desktop_config.json
+
+# Windows (PowerShell)
+notepad $env:APPDATA\Claude\claude_desktop_config.json
+```
+
+**If the file doesn't exist yet**, create it with this minimal structure:
+
+```json
+{
+  "mcpServers": {}
+}
+```
+
+**2. Add NotebookLM MCP server configuration**
+
+Edit the `claude_desktop_config.json` file to add the NotebookLM MCP server entry:
+
+```json
+{
+  "mcpServers": {
+    "notebooklm": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/notebooklm-mcp/dist/index.js"
+      ],
+      "env": {
+        "GOOGLE_CLIENT_ID": "your-client-id-here.apps.googleusercontent.com",
+        "GOOGLE_CLIENT_SECRET": "your-client-secret-here"
+      }
+    }
+  }
+}
+```
+
+**Important configuration notes:**
+
+- **Replace `/absolute/path/to/notebooklm-mcp`** with your actual project path
+  - macOS/Linux example: `/Users/yourusername/Projects/notebooklm-mcp`
+  - Windows example: `C:\\Users\\yourusername\\Projects\\notebooklm-mcp`
+- **Copy the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`** values from your `.env` file
+- **Use absolute paths** - relative paths like `~/` or `./` will not work
+- **Windows users:** Use double backslashes (`\\`) in paths or forward slashes (`/`)
+
+**3. Verify JSON syntax**
+
+Before saving, verify your JSON is valid:
+
+```bash
+# macOS/Linux - validate JSON syntax
+cat ~/.config/Claude/claude_desktop_config.json | jq '.'
+
+# If you don't have jq, use Python
+python3 -m json.tool < ~/.config/Claude/claude_desktop_config.json
+```
+
+**Expected:** No syntax errors, formatted JSON output
+
+**If you see errors:** Check for:
+- Missing commas between entries
+- Trailing commas before closing braces
+- Unclosed quotes or brackets
+- Incorrect path separators (use `\\` on Windows)
+
+**4. Restart Claude Code**
+
+Close Claude Code completely and reopen it:
+
+```bash
+# macOS - Quit Claude Code completely
+pkill -9 "Claude"
+
+# Then relaunch from Applications or Spotlight
+```
+
+**Windows/Linux:** Fully quit Claude Code from the system tray or task manager, then restart.
+
+**Why restart?** Claude Code only reads MCP configuration on startup. Changes require a full restart (not just closing a window).
+
+**5. Verify server connection in Claude Code**
+
+1. Open Claude Code
+2. Start a new conversation
+3. Type: **"What MCP servers are connected?"**
+4. Look for `notebooklm` in the response
+
+**Expected response includes:**
+```
+Connected MCP servers:
+- notebooklm (14 tools available)
+```
+
+**If the server doesn't appear:**
+- Check Claude Code logs: Look for errors in the MCP connection logs
+- Verify paths are absolute (not relative)
+- Ensure Node.js is in your PATH (`which node` or `where node`)
+- Verify `.env` file is in project root with correct values
+
+**6. List available tools**
+
+In Claude Code, ask:
+
+**"List all NotebookLM MCP tools"**
+
+**Expected output should show all 14 tools:**
+
+```
+NotebookLM MCP Server Tools:
+
+1. notebooklm_validate_metadata
+2. notebooklm_list_metadata
+3. notebooklm_store_metadata
+4. notebooklm_get_metadata
+5. notebooklm_delete_metadata
+6. notebooklm_clear_cache
+7. notebooklm_get_cache_stats
+8. notebooklm_create_notebook
+9. notebooklm_get_notebook
+10. notebooklm_list_notebooks
+11. notebooklm_add_source
+12. notebooklm_get_source
+13. notebooklm_generate_audio
+14. notebooklm_get_audio
+```
+
+**✅ Pass Criteria:** All 14 tools are listed
+
+**7. Test calling a tool**
+
+In Claude Code, test the metadata validator with correct schema:
+
+**Ask Claude Code:**
+
+> "Use the NotebookLM MCP server to validate this metadata:
+> ```json
+> {
+>   "metadata": {
+>     "type": "notebook-source",
+>     "project": "Test from Claude Code",
+>     "status": "active"
+>   }
+> }
+> ```"
+
+**Expected response:**
+
+Claude Code should call `notebooklm_validate_metadata` and return:
+
+```json
+{
+  "valid": true,
+  "errors": [],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:**
+- Tool executes without errors
+- Returns `valid: true`
+- Response includes `errors: []` and `warnings: []`
+
+**If the tool call fails:**
+- Check OAuth credentials are properly set in the server config
+- Verify the credentials file exists at `~/.notebooklm-mcp/credentials.json`
+- Check Claude Code console/logs for error details
+- Ensure environment variables are correctly passed in the MCP config
+
+**Congratulations!** The NotebookLM MCP server is now fully integrated with Claude Code.
+
+### Phase 2 Success Criteria
+
+Before proceeding to Phase 3, verify all components are properly configured:
+
+**OAuth Configuration:**
+- [ ] Google Cloud project created with NotebookLM API enabled
+- [ ] OAuth2 credentials downloaded and saved as `credentials.json`
+- [ ] `.env` file created with correct `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+- [ ] `.env` is gitignored (verify with `grep "^\.env$" .gitignore`)
+
+**Token Management:**
+- [ ] OAuth tokens obtained via OAuth Playground
+- [ ] Credentials file exists at `~/.notebooklm-mcp/credentials.json`
+- [ ] Credentials file contains all required fields (access_token, refresh_token, token_type, expiry_date)
+- [ ] Credentials file has secure permissions (600 or `-rw-------`)
+
+**Claude Code Integration:**
+- [ ] `claude_desktop_config.json` located and edited
+- [ ] NotebookLM MCP server configuration added with absolute paths
+- [ ] Environment variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) configured in MCP config
+- [ ] JSON syntax validated (no errors with `jq` or Python json.tool)
+- [ ] Claude Code restarted completely
+- [ ] Server appears in connected MCP servers list
+- [ ] All 14 tools are available and listed
+- [ ] Test tool call (`notebooklm_validate_metadata`) succeeds with `valid: true`
+
+**If all criteria are met:** Phase 2 is complete! You're ready for end-to-end workflow testing in Phase 3.
+
+**If any criteria fails:** Review the corresponding step above or check the troubleshooting section.
