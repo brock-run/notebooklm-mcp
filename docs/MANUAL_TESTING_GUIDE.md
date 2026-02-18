@@ -1466,3 +1466,334 @@ You've successfully:
 **Next:** Proceed to Workflow 3 to test source management and audio generation.
 
 ---
+
+### Workflow 3: Audio Overview with Metadata (3 steps)
+
+**Scenario:** You have a notebook with research sources and want to generate an audio overview while maintaining proper metadata tracking.
+
+**Goal:** Demonstrate the integration of source management, audio generation, and metadata validation in a complete workflow.
+
+**Time:** 4-5 minutes
+
+---
+
+#### Step 1: Create Notebook and Add Sources
+
+**In Claude Code, ask:**
+
+> "Create a new notebook titled 'Climate Research Overview' with metadata:
+> ```json
+> {
+>   "type": "notebook-source",
+>   "project": "Climate Science",
+>   "status": "active",
+>   "area": "research",
+>   "tags": ["climate", "environment", "research"]
+> }
+> ```
+>
+> Then add two sources:
+> 1. A Google Doc with URL: https://docs.google.com/document/d/1abc123/edit
+> 2. A PDF with URL: https://drive.google.com/file/d/2xyz456/view"
+
+**Expected behavior:**
+- Claude Code creates notebook with `notebooklm_create_notebook`
+- Stores metadata with `notebooklm_store_metadata`
+- Adds first source with `notebooklm_add_source`
+- Adds second source with `notebooklm_add_source`
+
+**Expected response:**
+```json
+{
+  "notebookId": "notebook-climate789",
+  "title": "Climate Research Overview",
+  "sources": [
+    {
+      "sourceId": "source-doc123",
+      "type": "GOOGLE_DOC",
+      "url": "https://docs.google.com/document/d/1abc123/edit"
+    },
+    {
+      "sourceId": "source-pdf456",
+      "type": "PDF",
+      "url": "https://drive.google.com/file/d/2xyz456/view"
+    }
+  ]
+}
+```
+
+**✅ Pass Criteria:**
+- Notebook created successfully
+- Metadata validated and stored with correct schema (type, project, status, area, tags)
+- Both sources added to notebook
+- Each source has unique `sourceId`
+- Source types correctly identified
+
+**Save the notebookId:** You'll need it for Steps 2-3.
+
+---
+
+#### Step 2: Generate Audio Overview
+
+**In Claude Code, ask:**
+
+> "Generate an audio overview for notebook `notebook-climate789`"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_generate_audio` with notebook ID
+- Returns audio generation job details
+
+**Expected response:**
+```json
+{
+  "audioId": "audio-gen-abc123",
+  "notebookId": "notebook-climate789",
+  "status": "PROCESSING",
+  "created": "2026-02-18T11:00:00Z"
+}
+```
+
+**✅ Pass Criteria:**
+- Audio generation initiated successfully
+- Returns `audioId` for tracking
+- Status is `PROCESSING` or `COMPLETED`
+- No errors in generation request
+
+**Why this matters:** Demonstrates the audio overview feature working with source-backed notebooks.
+
+**Note:** Audio generation may take 1-2 minutes to complete. Wait before proceeding to Step 3.
+
+---
+
+#### Step 3: Retrieve Audio and Update Metadata
+
+**In Claude Code, ask:**
+
+> "Check the status of audio generation for `audio-gen-abc123`, and if complete, update the notebook metadata to add custom field:
+> ```json
+> {
+>   "customFields": {
+>     "audioGenerated": true,
+>     "audioId": "audio-gen-abc123",
+>     "audioGeneratedDate": "2026-02-18"
+>   }
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_get_audio` with audio ID
+- If status is `COMPLETED`, retrieves audio URL
+- Updates metadata with `notebooklm_store_metadata` to track audio generation
+
+**Expected response:**
+```json
+{
+  "audioId": "audio-gen-abc123",
+  "status": "COMPLETED",
+  "audioUrl": "https://storage.googleapis.com/notebooklm/audio-gen-abc123.mp3",
+  "duration": "8:32",
+  "metadata": {
+    "notebookId": "notebook-climate789",
+    "type": "notebook-source",
+    "project": "Climate Science",
+    "status": "active",
+    "area": "research",
+    "tags": ["climate", "environment", "research"],
+    "customFields": {
+      "audioGenerated": true,
+      "audioId": "audio-gen-abc123",
+      "audioGeneratedDate": "2026-02-18"
+    },
+    "modified": "2026-02-18T11:05:30Z"
+  }
+}
+```
+
+**✅ Pass Criteria:**
+- Audio status is `COMPLETED`
+- Audio URL provided for playback
+- Duration information available
+- Metadata updated with correct schema fields (type, project, status, area, tags, customFields)
+- Custom fields track audio generation details
+- `modified` timestamp updated
+
+**Why this matters:** Demonstrates the full lifecycle of audio generation with metadata tracking for audit and management purposes.
+
+---
+
+**Workflow 3 Complete!**
+
+You've successfully:
+- ✅ Created a notebook with validated metadata using correct schema
+- ✅ Added multiple sources to the notebook
+- ✅ Generated an audio overview
+- ✅ Tracked audio generation in metadata with custom fields
+
+**Next:** Proceed to Workflow 4 to test error scenarios and validation.
+
+---
+
+### Workflow 4: Error Scenarios (3 tests)
+
+**Scenario:** Test how the server handles invalid inputs, missing data, and edge cases to ensure robust error handling.
+
+**Goal:** Verify that the server provides clear error messages and fails gracefully in error conditions.
+
+**Time:** 3-4 minutes
+
+---
+
+#### Test 1: Invalid Metadata Schema Validation
+
+**In Claude Code, ask:**
+
+> "Validate this metadata with wrong type for status field:
+> ```json
+> {
+>   "metadata": {
+>     "type": "notebook-source",
+>     "project": "Test Project",
+>     "status": 123,
+>     "tags": ["test"]
+>   }
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_validate_metadata`
+- Validation fails due to wrong type for `status` field (should be string enum, not number)
+
+**Expected response:**
+```json
+{
+  "valid": false,
+  "errors": [
+    "Invalid status: must be a string value",
+    "Invalid status: must be one of active, archived, reference, in-progress"
+  ],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:**
+- Validation returns `valid: false`
+- Error message clearly identifies the type mismatch
+- Error mentions valid status values
+- Does not crash or throw unhandled exceptions
+
+**Why this matters:** Ensures schema validation catches type errors, not just missing fields or invalid enum values.
+
+---
+
+#### Test 2: Retrieve Non-Existent Notebook Metadata
+
+**In Claude Code, ask:**
+
+> "Get the metadata for notebook ID `notebook-does-not-exist-999`"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_get_metadata` with non-existent ID
+- Returns error indicating notebook not found
+
+**Expected response:**
+```json
+{
+  "error": "Notebook not found",
+  "notebookId": "notebook-does-not-exist-999",
+  "code": "NOT_FOUND"
+}
+```
+
+**✅ Pass Criteria:**
+- Returns clear error message
+- Includes the requested notebook ID in error
+- Error code indicates resource not found
+- Does not crash or return null/undefined
+
+**Why this matters:** Demonstrates graceful handling of missing resources with actionable error messages.
+
+---
+
+#### Test 3: Add Source to Non-Existent Notebook
+
+**In Claude Code, ask:**
+
+> "Add a source to notebook `notebook-invalid-id-123` with URL https://example.com/doc"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_add_source` with invalid notebook ID
+- API returns error for non-existent notebook
+
+**Expected response:**
+```json
+{
+  "error": "Notebook not found",
+  "notebookId": "notebook-invalid-id-123",
+  "code": "NOT_FOUND"
+}
+```
+
+**✅ Pass Criteria:**
+- Returns clear error about missing notebook
+- Does not attempt to create a new notebook automatically
+- Error includes the invalid notebook ID
+- Provides appropriate error code
+
+**Why this matters:** Ensures API operations fail safely when prerequisites (like existing notebooks) are not met.
+
+---
+
+**Workflow 4 Complete!**
+
+You've successfully tested:
+- ✅ Schema validation with wrong field type (number instead of string)
+- ✅ Retrieval of non-existent metadata
+- ✅ Adding sources to non-existent notebooks
+
+All error scenarios handled gracefully with clear, actionable error messages.
+
+---
+
+## Phase 3 Success Criteria
+
+Before considering Phase 3 complete, verify all workflows passed:
+
+**Workflow 1: Create Research Notebook**
+- [ ] Step 1: Metadata validated successfully with correct schema (type, project, status, area, tags)
+- [ ] Step 2: Notebook created with metadata stored
+- [ ] Step 3: Metadata retrieved by ID with all fields intact
+- [ ] Step 4: All metadata entries listed correctly
+- [ ] Step 5: Metadata updated with status change and new tag
+- [ ] Step 6: Cache statistics show performance metrics
+
+**Workflow 2: Metadata Lifecycle**
+- [ ] Step 1: Three notebooks created with varied metadata
+- [ ] Step 2: Metadata filtered by status field
+- [ ] Step 3: Invalid status value rejected with clear error
+- [ ] Step 4: Custom fields added to metadata
+- [ ] Step 5: Metadata deleted and confirmed missing
+- [ ] Step 6: Cache cleared and statistics reset
+
+**Workflow 3: Audio Overview with Metadata**
+- [ ] Step 1: Notebook created with sources and correct metadata schema (type, project, status, area, tags)
+- [ ] Step 2: Audio overview generation initiated
+- [ ] Step 3: Audio retrieved and metadata updated with custom fields tracking audio
+
+**Workflow 4: Error Scenarios**
+- [ ] Test 1: Wrong field type (number for status) rejected with clear error
+- [ ] Test 2: Non-existent notebook returns NOT_FOUND error
+- [ ] Test 3: Adding source to invalid notebook fails gracefully
+
+**Overall System Validation:**
+- [ ] All 14 MCP tools function correctly
+- [ ] OAuth tokens refresh automatically (no manual intervention needed)
+- [ ] Metadata schema validation uses correct NotebookMetadata structure throughout
+- [ ] Cache improves performance (hit rate > 0 after multiple operations)
+- [ ] Error messages are clear and actionable
+- [ ] No unhandled exceptions or crashes during testing
+
+**If all criteria are met:** Congratulations! The NotebookLM MCP server is fully functional and production-ready.
+
+**If any criteria fails:** Review the specific workflow step, check error messages, and consult the troubleshooting section.
+
+---
