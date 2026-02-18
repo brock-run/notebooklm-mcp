@@ -59,3 +59,144 @@ ls -la dist/
 ```
 
 You're ready to begin Phase 1!
+
+---
+
+## Phase 1: No-Auth Testing (5-10 minutes)
+
+**Goal:** Verify that the metadata validation logic works correctly without requiring OAuth setup.
+
+**What You'll Test:**
+- ✅ Schema validation accepts valid metadata
+- ❌ Schema validation rejects invalid metadata with clear errors
+- Edge cases: missing fields, invalid enum values, empty objects
+
+**Why This Matters:** Tests core business logic in isolation. If this fails, there's no point setting up OAuth yet.
+
+### Setup: Install MCP Inspector
+
+The MCP Inspector is a web-based tool for testing MCP servers.
+
+**Requirements:**
+- Node.js ≥18.0.0 (verify with `node --version`)
+- Port 6274 available (default MCP Inspector port)
+
+```bash
+# Install MCP Inspector globally
+npm install -g @modelcontextprotocol/inspector
+```
+
+### Start the MCP Server with Inspector
+
+The MCP Inspector starts both the server and a web UI in a single command:
+
+```bash
+# In the notebooklm-mcp directory
+npx @modelcontextprotocol/inspector node dist/index.js
+```
+
+**Expected output:**
+```
+NotebookLM MCP Server started
+MCP Inspector running at http://localhost:6274
+```
+
+**Your browser should automatically open to http://localhost:6274**. If it doesn't, open this URL manually.
+
+### Test Case 1: Valid Metadata ✅
+
+**Goal:** Confirm validator accepts properly structured metadata.
+
+**In the MCP Inspector web UI:**
+
+1. Click the **"Tools"** tab in the left sidebar
+2. Find and click **`notebooklm_validate_metadata`** in the tools list
+3. In the input panel, enter this JSON:
+
+```json
+{
+  "metadata": {
+    "type": "notebook-source",
+    "project": "AI Research",
+    "status": "active",
+    "area": "machine-learning",
+    "tags": ["ai", "research"]
+  }
+}
+```
+
+4. Click the **"Call Tool"** button
+
+**Expected result (in the response panel):**
+```json
+{
+  "valid": true,
+  "errors": [],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:** `valid: true` with no errors
+
+---
+
+### Test Case 2: Missing Required Field ❌
+
+**Goal:** Verify validator catches missing required fields.
+
+**In the MCP Inspector, call `notebooklm_validate_metadata` with:**
+
+```json
+{
+  "metadata": {
+    "project": "Test Project",
+    "tags": ["test"]
+  }
+}
+```
+
+**Expected result:**
+```json
+{
+  "valid": false,
+  "errors": [
+    "Missing required field: type",
+    "Missing required field: status"
+  ],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:** `valid: false` with clear errors about missing type and status
+
+---
+
+### Test Case 3: Invalid Status Value ❌
+
+**Goal:** Verify validator checks status enum values.
+
+**In the MCP Inspector, call `notebooklm_validate_metadata` with:**
+
+```json
+{
+  "metadata": {
+    "type": "notebook-source",
+    "project": "Test Project",
+    "status": "invalid-status",
+    "tags": ["test"]
+  }
+}
+```
+
+**Expected result:**
+```json
+{
+  "valid": false,
+  "errors": [
+    "Invalid status: must be one of active, archived, reference, in-progress"
+  ],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:** `valid: false` with clear error about invalid status
