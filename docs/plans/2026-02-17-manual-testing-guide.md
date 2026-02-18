@@ -171,11 +171,10 @@ npx @modelcontextprotocol/inspector
 ```json
 {
   "metadata": {
-    "title": "My Research Notebook",
-    "description": "AI and machine learning research",
-    "isPublic": false,
-    "tags": ["ai", "research"],
-    "googleDocId": "1a2b3c4d5e6f7g8h9i0j"
+    "project": "AI Research",
+    "status": "active",
+    "area": "machine-learning",
+    "tags": ["ai", "research"]
   }
 }
 ```
@@ -184,7 +183,8 @@ npx @modelcontextprotocol/inspector
 ```json
 {
   "valid": true,
-  "errors": []
+  "errors": [],
+  "warnings": []
 }
 ```
 
@@ -201,8 +201,7 @@ npx @modelcontextprotocol/inspector
 ```json
 {
   "metadata": {
-    "description": "No title provided",
-    "isPublic": false,
+    "project": "Test Project",
     "tags": ["test"]
   }
 }
@@ -213,26 +212,27 @@ npx @modelcontextprotocol/inspector
 {
   "valid": false,
   "errors": [
-    "Missing required field: title"
-  ]
+    "Missing required field: status"
+  ],
+  "warnings": []
 }
 ```
 
-**✅ Pass Criteria:** `valid: false` with clear error about missing title
+**✅ Pass Criteria:** `valid: false` with clear error about missing status
 
 ---
 
-### Test Case 3: Wrong Type for isPublic ❌
+### Test Case 3: Invalid Status Value ❌
 
-**Goal:** Verify validator catches type errors.
+**Goal:** Verify validator checks status enum values.
 
 **Call `notebooklm_validate_metadata` with:**
 
 ```json
 {
   "metadata": {
-    "title": "Test Notebook",
-    "isPublic": "true",
+    "project": "Test Project",
+    "status": "invalid-status",
     "tags": ["test"]
   }
 }
@@ -243,12 +243,13 @@ npx @modelcontextprotocol/inspector
 {
   "valid": false,
   "errors": [
-    "Field 'isPublic' must be a boolean, got string"
-  ]
+    "Invalid status: must be one of active, archived, reference, in-progress"
+  ],
+  "warnings": []
 }
 ```
 
-**✅ Pass Criteria:** `valid: false` with clear type error message
+**✅ Pass Criteria:** `valid: false` with clear error about invalid status
 ```
 
 **Step 2: Verify content added**
@@ -264,8 +265,8 @@ git commit -m "docs(testing): add Phase 1 setup and test cases 1-3
 
 Add MCP Inspector setup and first 3 validation test cases:
 - Valid metadata (positive case)
-- Missing required field (title)
-- Wrong type for isPublic
+- Missing required field (status)
+- Invalid status enum value
 
 Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
 ```
@@ -282,18 +283,17 @@ Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
 Append to the document:
 
 ```markdown
-### Test Case 4: Invalid googleDocId Format ❌
+### Test Case 4: Missing Both Required Fields ❌
 
-**Goal:** Verify validator checks googleDocId format.
+**Goal:** Verify validator lists all missing required fields.
 
 **Call `notebooklm_validate_metadata` with:**
 
 ```json
 {
   "metadata": {
-    "title": "Test Notebook",
-    "isPublic": false,
-    "googleDocId": "invalid@format#123"
+    "tags": ["test"],
+    "area": "research"
   }
 }
 ```
@@ -303,18 +303,20 @@ Append to the document:
 {
   "valid": false,
   "errors": [
-    "Invalid googleDocId format. Expected alphanumeric string."
-  ]
+    "Missing required field: project",
+    "Missing required field: status"
+  ],
+  "warnings": []
 }
 ```
 
-**✅ Pass Criteria:** `valid: false` with format error message
+**✅ Pass Criteria:** `valid: false` with errors for both required fields
 
 ---
 
 ### Test Case 5: Empty Metadata Object ❌
 
-**Goal:** Verify validator lists all missing required fields.
+**Goal:** Verify validator handles completely empty metadata.
 
 **Call `notebooklm_validate_metadata` with:**
 
@@ -329,13 +331,14 @@ Append to the document:
 {
   "valid": false,
   "errors": [
-    "Missing required field: title",
-    "Missing required field: isPublic"
-  ]
+    "Missing required field: project",
+    "Missing required field: status"
+  ],
+  "warnings": []
 }
 ```
 
-**✅ Pass Criteria:** `valid: false` with errors for both required fields
+**✅ Pass Criteria:** `valid: false` with errors listing all required fields
 
 ---
 
@@ -348,8 +351,8 @@ Append to the document:
 ```json
 {
   "metadata": {
-    "title": "Minimal Notebook",
-    "isPublic": true
+    "project": "Minimal Project",
+    "status": "active"
   }
 }
 ```
@@ -358,11 +361,12 @@ Append to the document:
 ```json
 {
   "valid": true,
-  "errors": []
+  "errors": [],
+  "warnings": []
 }
 ```
 
-**✅ Pass Criteria:** `valid: true` even without optional fields (description, tags, googleDocId)
+**✅ Pass Criteria:** `valid: true` even without optional fields (area, tags, created, modified, customFields)
 
 ---
 
@@ -373,9 +377,9 @@ Before proceeding to Phase 2, verify:
 - [x] MCP Inspector installed and working
 - [x] MCP server starts without errors
 - [x] Test Case 1 (valid metadata): ✅ PASS
-- [x] Test Case 2 (missing title): ❌ FAIL with clear error
-- [x] Test Case 3 (wrong type): ❌ FAIL with type error
-- [x] Test Case 4 (invalid format): ❌ FAIL with format error
+- [x] Test Case 2 (missing status): ❌ FAIL with clear error
+- [x] Test Case 3 (invalid status): ❌ FAIL with enum error
+- [x] Test Case 4 (missing both required): ❌ FAIL with both errors
 - [x] Test Case 5 (empty object): ❌ FAIL with all missing fields
 - [x] Test Case 6 (minimal valid): ✅ PASS
 
@@ -395,7 +399,7 @@ git add docs/MANUAL_TESTING_GUIDE.md
 git commit -m "docs(testing): complete Phase 1 with test cases 4-6
 
 Add remaining validation test cases and success criteria:
-- Invalid googleDocId format
+- Missing both required fields
 - Empty metadata object
 - Minimal valid metadata
 - Phase 1 completion checklist
