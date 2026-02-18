@@ -1794,6 +1794,716 @@ Before considering Phase 3 complete, verify all workflows passed:
 
 **If all criteria are met:** Congratulations! The NotebookLM MCP server is fully functional and production-ready.
 
-**If any criteria fails:** Review the specific workflow step, check error messages, and consult the troubleshooting section.
+**If any criteria fails:** Review the specific workflow step, check error messages, and consult the troubleshooting section below.
+
+---
+
+## Troubleshooting
+
+This section provides solutions to common issues you may encounter during setup, integration, and testing. Issues are organized by category for easy reference.
+
+### Authentication Issues
+
+#### Issue 1: No Credentials Found
+
+**Symptom:**
+```
+Error: Credentials file not found at ~/.notebooklm-mcp/credentials.json
+```
+
+**Cause:** OAuth tokens were not properly saved after completing the OAuth Playground flow in Phase 2, Step 3.
+
+**Fix:**
+
+```bash
+# 1. Verify the credentials file doesn't exist
+ls -la ~/.notebooklm-mcp/credentials.json
+
+# 2. If missing, check if directory exists
+ls -la ~/.notebooklm-mcp/
+
+# 3. If directory doesn't exist, create it
+mkdir -p ~/.notebooklm-mcp
+
+# 4. Repeat Phase 2, Step 3 (OAuth Playground) to obtain new tokens
+# Then create credentials file with your tokens:
+cat > ~/.notebooklm-mcp/credentials.json <<'EOF'
+{
+  "access_token": "paste-your-access-token-here",
+  "refresh_token": "paste-your-refresh-token-here",
+  "expiry_date": 1234567890000,
+  "token_type": "Bearer"
+}
+EOF
+
+# 5. Set secure permissions
+chmod 600 ~/.notebooklm-mcp/credentials.json
+
+# 6. Verify file was created
+cat ~/.notebooklm-mcp/credentials.json
+```
+
+---
+
+#### Issue 2: Token Expired / Refresh Failed
+
+**Symptom:**
+```
+Error: Token expired and refresh failed
+Error: invalid_grant - Token has been revoked
+```
+
+**Cause:** The refresh token has expired, been revoked, or is invalid. This typically happens if:
+- You revoked app permissions at https://myaccount.google.com/permissions
+- The OAuth client credentials changed in Google Cloud Console
+- Too much time elapsed since last use (refresh tokens can expire after months of inactivity)
+
+**Fix:**
+
+```bash
+# 1. Remove old credentials
+rm ~/.notebooklm-mcp/credentials.json
+
+# 2. Revoke existing app permissions
+# Go to https://myaccount.google.com/permissions
+# Find "Google OAuth 2.0 Playground" or your app name
+# Click "Remove access"
+
+# 3. Repeat Phase 2, Step 3 (OAuth Playground) to obtain fresh tokens
+# This will generate a new refresh_token
+
+# 4. Create new credentials file (see Issue 1 Fix above)
+
+# 5. Restart the MCP server
+# If using Claude Code, restart Claude Code completely
+
+# 6. Test with a simple operation
+# In Claude Code, ask: "List all NotebookLM MCP tools"
+```
+
+---
+
+#### Issue 3: Invalid Client Error
+
+**Symptom:**
+```
+Error: invalid_client
+The OAuth client was not found.
+```
+
+**Cause:** The `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` in your `.env` file or Claude Code MCP configuration doesn't match the credentials downloaded from Google Cloud Console.
+
+**Fix:**
+
+```bash
+# 1. Check your .env file values
+cat .env | grep GOOGLE_
+
+# 2. Compare with your credentials.json from Google Cloud Console
+cat credentials.json | grep client_id
+cat credentials.json | grep client_secret
+
+# 3. If they don't match, update .env file with correct values
+# Open .env in your editor and fix GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+
+# 4. If using Claude Code, update claude_desktop_config.json
+# macOS:
+code ~/.config/Claude/claude_desktop_config.json
+
+# 5. Ensure the env section has the correct values:
+# "env": {
+#   "GOOGLE_CLIENT_ID": "correct-value-from-credentials.json",
+#   "GOOGLE_CLIENT_SECRET": "correct-value-from-credentials.json"
+# }
+
+# 6. Restart Claude Code completely
+pkill -9 "Claude"  # macOS
+```
+
+---
+
+#### Issue 4: Redirect URI Mismatch
+
+**Symptom:**
+```
+Error: redirect_uri_mismatch
+The redirect URI in the request does not match the authorized redirect URIs
+```
+
+**Cause:** The OAuth client in Google Cloud Console doesn't have the required redirect URI configured.
+
+**Fix:**
+
+1. Go to Google Cloud Console: https://console.cloud.google.com/
+2. Navigate to **"APIs & Services" > "Credentials"**
+3. Click on your OAuth 2.0 Client ID
+4. Under **"Authorized redirect URIs"**, add these URIs:
+   - `http://localhost:3000/oauth2callback`
+   - `https://developers.google.com/oauthplayground` (for OAuth Playground)
+   - `http://localhost` (for desktop app flow)
+5. Click **"Save"**
+6. Wait 5 minutes for changes to propagate
+7. Clear browser cookies/cache if using OAuth Playground
+8. Repeat Phase 2, Step 3 to obtain new tokens
+
+---
+
+### MCP Integration Issues
+
+#### Issue 5: Tools Don't Appear in Claude Code
+
+**Symptom:** When asking "List NotebookLM MCP tools" in Claude Code, no tools are returned or the server doesn't appear connected.
+
+**Cause:** The MCP server configuration in `claude_desktop_config.json` is incorrect or Claude Code hasn't loaded the configuration.
+
+**Fix:**
+
+```bash
+# 1. Verify claude_desktop_config.json exists
+# macOS/Linux:
+ls -la ~/.config/Claude/claude_desktop_config.json
+
+# 2. Check JSON syntax is valid
+cat ~/.config/Claude/claude_desktop_config.json | jq '.'
+
+# 3. Verify notebooklm server is configured with absolute paths
+cat ~/.config/Claude/claude_desktop_config.json | jq '.mcpServers.notebooklm'
+
+# Expected output should include:
+# {
+#   "command": "node",
+#   "args": ["/absolute/path/to/notebooklm-mcp/dist/index.js"],
+#   "env": { ... }
+# }
+
+# 4. Verify the path in args actually exists
+ls -la /absolute/path/to/notebooklm-mcp/dist/index.js
+
+# 5. If path is wrong, update it to the correct absolute path
+code ~/.config/Claude/claude_desktop_config.json
+
+# 6. Ensure environment variables are set in the config
+# Required: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+
+# 7. Restart Claude Code completely (not just close window)
+pkill -9 "Claude"  # macOS
+# Or use Task Manager / Activity Monitor to force quit
+
+# 8. Reopen Claude Code and verify connection
+# Ask: "What MCP servers are connected?"
+```
+
+---
+
+#### Issue 6: Connection Refused / Server Won't Start
+
+**Symptom:**
+```
+Error: ECONNREFUSED - Connection refused
+MCP server 'notebooklm' failed to start
+```
+
+**Cause:** The server failed to start, usually due to:
+- Node.js not found in PATH
+- Build files missing (dist/ directory empty)
+- Syntax errors in configuration
+- Port conflicts
+
+**Fix:**
+
+```bash
+# 1. Verify Node.js is installed and in PATH
+which node  # macOS/Linux
+where node  # Windows
+node --version  # Should be ≥18.0.0
+
+# 2. Verify build files exist
+ls -la /path/to/notebooklm-mcp/dist/
+# Should show index.js and other .js files
+
+# 3. If dist/ is empty or missing, rebuild
+cd /path/to/notebooklm-mcp
+npm run build
+
+# 4. Verify build succeeded
+ls -la dist/index.js
+# Should show a file with size > 0 bytes
+
+# 5. Test server starts manually
+node dist/index.js
+# Should show "NotebookLM MCP Server started"
+# Press Ctrl+C to stop
+
+# 6. Check Claude Code logs for detailed error
+# macOS:
+tail -f ~/Library/Logs/Claude/mcp*.log
+
+# 7. If port conflict, check for processes using the port
+lsof -i :6274  # MCP Inspector default port
+
+# 8. Restart Claude Code after fixing issues
+```
+
+---
+
+#### Issue 7: Wrong Tool Count (Not 14 Tools)
+
+**Symptom:** Claude Code shows fewer or more than 14 NotebookLM tools available.
+
+**Cause:** The server version is outdated or the build is incomplete.
+
+**Fix:**
+
+```bash
+# 1. Check current version
+cd /path/to/notebooklm-mcp
+cat package.json | grep version
+
+# 2. Pull latest changes from git
+git fetch origin
+git status
+
+# 3. If behind, pull latest code
+git pull origin main
+
+# 4. Clean old build artifacts
+rm -rf dist/
+rm -rf node_modules/
+
+# 5. Reinstall dependencies
+npm install
+
+# 6. Rebuild server
+npm run build
+
+# 7. Verify all tools are registered
+# Check src/index.ts for tool registration
+grep -A 2 "server.tool" src/index.ts | wc -l
+# Should show ~42 lines (14 tools × 3 lines each)
+
+# 8. Restart Claude Code completely
+pkill -9 "Claude"  # macOS
+
+# 9. Verify tool count in Claude Code
+# Ask: "How many NotebookLM MCP tools are available?"
+# Expected: 14 tools
+```
+
+---
+
+#### Issue 8: Server Crashes on Startup
+
+**Symptom:**
+```
+Error: Cannot find module 'dotenv'
+Error: Unexpected token in JSON at position 0
+Server crashes immediately after starting
+```
+
+**Cause:** Missing dependencies or corrupted configuration files.
+
+**Fix:**
+
+```bash
+# 1. Check for missing dependencies
+cd /path/to/notebooklm-mcp
+npm list --depth=0
+
+# 2. Look for "UNMET DEPENDENCY" or missing packages
+# If found, reinstall dependencies
+rm -rf node_modules/
+npm install
+
+# 3. Verify package.json is valid JSON
+cat package.json | jq '.'
+
+# 4. Check for syntax errors in TypeScript source
+npm run build 2>&1 | grep -i error
+
+# 5. If build errors, fix TypeScript issues first
+# Common issues:
+# - Missing semicolons
+# - Undefined imports
+# - Type mismatches
+
+# 6. Verify .env file syntax (no quotes on values)
+cat .env
+# Correct format:
+# GOOGLE_CLIENT_ID=value-without-quotes
+# GOOGLE_CLIENT_SECRET=value-without-quotes
+
+# 7. Test server manually with verbose logging
+NODE_ENV=development node dist/index.js
+
+# 8. Check logs for specific error messages
+# Address specific errors before proceeding
+```
+
+---
+
+### Metadata Issues
+
+#### Issue 9: Validation Fails Unexpectedly
+
+**Symptom:** Valid metadata (according to schema) fails validation with unclear errors.
+
+**Cause:** Using old or incorrect metadata schema. The correct schema requires: `type`, `project`, `status` (not `title`, `isPublic`, etc.).
+
+**Fix:**
+
+Ensure your metadata follows the **correct NotebookMetadata schema**:
+
+```json
+{
+  "type": "notebook-source",
+  "project": "Your Project Name",
+  "status": "active"
+}
+```
+
+**Valid status values:**
+- `active` - Currently active notebook
+- `archived` - Archived notebook
+- `reference` - Reference material
+- `in-progress` - Work in progress
+
+**Required fields:**
+- `type` (string: must be "notebook-source")
+- `project` (string: project name)
+- `status` (string: one of the valid status values above)
+
+**Optional fields:**
+- `area` (string: domain area like "research", "product-management")
+- `tags` (array of strings)
+- `customFields` (object: any additional metadata)
+- `created` (string: ISO timestamp, auto-generated)
+- `modified` (string: ISO timestamp, auto-generated)
+
+**Example valid metadata:**
+
+```bash
+# Test correct schema validation in Claude Code
+# Ask Claude Code:
+# "Validate this metadata:
+# {
+#   "metadata": {
+#     "type": "notebook-source",
+#     "project": "Test Project",
+#     "status": "active",
+#     "area": "research",
+#     "tags": ["test", "validation"]
+#   }
+# }"
+
+# Expected: valid: true, errors: []
+```
+
+**Example INVALID metadata (old schema):**
+
+```json
+{
+  "title": "Test",
+  "isPublic": false
+}
+```
+
+This will fail with errors:
+- "Missing required field: type"
+- "Missing required field: project"
+- "Missing required field: status"
+
+---
+
+#### Issue 10: Metadata Not Persisting
+
+**Symptom:** Metadata stored with `notebooklm_store_metadata` doesn't appear when calling `notebooklm_list_metadata` or `notebooklm_get_metadata`.
+
+**Cause:** Metadata store file is not writable, or cache is stale.
+
+**Fix:**
+
+```bash
+# 1. Check if metadata store file exists and is writable
+ls -la ~/.notebooklm-mcp/metadata-store.json
+
+# 2. Check file permissions
+# Should be -rw-r--r-- (644) or -rw------- (600)
+stat ~/.notebooklm-mcp/metadata-store.json
+
+# 3. If permissions are wrong, fix them
+chmod 644 ~/.notebooklm-mcp/metadata-store.json
+
+# 4. Verify file is not corrupted
+cat ~/.notebooklm-mcp/metadata-store.json | jq '.'
+
+# 5. If corrupted, backup and reset
+cp ~/.notebooklm-mcp/metadata-store.json ~/.notebooklm-mcp/metadata-store.json.backup
+echo '{"entries":[]}' > ~/.notebooklm-mcp/metadata-store.json
+
+# 6. Clear the cache to force refresh
+# In Claude Code, ask: "Clear the metadata cache"
+
+# 7. Test storing new metadata
+# In Claude Code, ask: "Store metadata for notebook test-123:
+# {
+#   "type": "notebook-source",
+#   "project": "Test",
+#   "status": "active"
+# }"
+
+# 8. Verify it persisted
+# In Claude Code, ask: "List all stored metadata"
+# Expected: Should include the test-123 entry
+
+# 9. Check disk space (rare issue)
+df -h ~/
+# Ensure sufficient free space (at least 100MB recommended)
+```
+
+---
+
+#### Issue 11: Cache Shows Stale Data
+
+**Symptom:** Metadata operations return old data even after updates. Cache stats show high hit rate but data is outdated.
+
+**Cause:** Cache TTL (time-to-live) hasn't expired yet, or cache isn't being invalidated on updates.
+
+**Fix:**
+
+```bash
+# 1. Clear cache immediately
+# In Claude Code, ask: "Clear the metadata cache"
+
+# 2. Verify cache was cleared
+# In Claude Code, ask: "Show cache statistics"
+# Expected: entries: 0, hits: 0, misses: 0
+
+# 3. Perform metadata operation to repopulate cache
+# In Claude Code, ask: "List all stored metadata"
+
+# 4. Verify data is now current
+# Check if the listed metadata matches your expectations
+
+# 5. If issue persists, check cache configuration
+# Cache TTL is set in src/cache/manager.ts
+# Default: 5 minutes (300000ms)
+
+# 6. For testing, you can disable cache by setting TTL to 0
+# Edit src/cache/manager.ts, find: DEFAULT_TTL = 300000
+# Change to: DEFAULT_TTL = 0
+# Then rebuild: npm run build
+
+# 7. Restart MCP server (restart Claude Code)
+
+# 8. Test without cache
+# Metadata operations should now always read from disk
+
+# 9. Re-enable cache after testing
+# Restore DEFAULT_TTL to 300000
+# Rebuild and restart
+```
+
+---
+
+### Test Environment Issues
+
+#### Issue 12: Tests Fail with "Cannot find module"
+
+**Symptom:**
+```
+npm test
+Error: Cannot find module '@types/jest'
+Error: Cannot find module 'ts-node'
+```
+
+**Cause:** Test dependencies are not installed or outdated.
+
+**Fix:**
+
+```bash
+# 1. Check if test dependencies are listed in package.json
+cat package.json | jq '.devDependencies'
+
+# 2. Reinstall all dependencies including dev dependencies
+rm -rf node_modules/
+npm install
+
+# 3. Verify test dependencies are installed
+npm list @types/jest
+npm list ts-node
+npm list jest
+
+# 4. If still missing, install explicitly
+npm install --save-dev @types/jest ts-node jest
+
+# 5. Rebuild project
+npm run build
+
+# 6. Run tests
+npm test
+
+# 7. If specific test file fails, run it individually
+npm test -- src/validators/schema.test.ts
+
+# 8. Check for TypeScript configuration issues
+cat tsconfig.json | jq '.compilerOptions.types'
+# Should include "jest" or "@types/jest"
+```
+
+---
+
+#### Issue 13: Build Errors with TypeScript
+
+**Symptom:**
+```
+npm run build
+Error: TS2304: Cannot find name 'NotebookMetadata'
+Error: TS2322: Type 'string' is not assignable to type 'Status'
+```
+
+**Cause:** TypeScript compilation errors due to type mismatches or missing type definitions.
+
+**Fix:**
+
+```bash
+# 1. Check TypeScript version
+npx tsc --version
+# Should be ≥4.5.0
+
+# 2. Clean build artifacts
+rm -rf dist/
+rm -f tsconfig.tsbuildinfo
+
+# 3. Verify tsconfig.json is valid
+cat tsconfig.json | jq '.'
+
+# 4. Check for type definition files
+ls -la src/types/*.ts
+
+# 5. Verify NotebookMetadata type is exported
+grep -r "export.*NotebookMetadata" src/
+
+# 6. Fix common type issues:
+# - Ensure Status enum is imported where used
+# - Check all status values use Status enum, not plain strings
+# - Verify metadata objects match NotebookMetadata interface
+
+# 7. Rebuild with verbose output
+npm run build -- --verbose
+
+# 8. Address specific errors in order
+# TypeScript errors are numbered (TS2304, TS2322, etc.)
+# Search online for specific error codes for solutions
+
+# 9. If errors persist, check for conflicting versions
+npm list typescript
+# Should show single version, not multiple
+
+# 10. Update TypeScript if needed
+npm install --save-dev typescript@latest
+npm run build
+```
+
+---
+
+#### Issue 14: Import Errors in Node.js
+
+**Symptom:**
+```
+node dist/index.js
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'googleapis'
+SyntaxError: Cannot use import statement outside a module
+```
+
+**Cause:** Module resolution issues or incorrect package.json configuration.
+
+**Fix:**
+
+```bash
+# 1. Check package.json type field
+cat package.json | jq '.type'
+# Should be "module" for ES modules or absent for CommonJS
+
+# 2. Verify main/exports fields point to correct files
+cat package.json | jq '.main'
+cat package.json | jq '.exports'
+
+# 3. Check if googleapis is installed
+npm list googleapis
+# Should show version number
+
+# 4. If missing, install required packages
+npm install googleapis google-auth-library
+
+# 5. Verify tsconfig.json module settings
+cat tsconfig.json | jq '.compilerOptions.module'
+# Should be "ES2020", "ESNext", or "CommonJS"
+
+# 6. Check import syntax in source files
+grep -r "import.*from" src/ | head -5
+# Should use consistent import style (ES6 or require)
+
+# 7. Rebuild project
+npm run build
+
+# 8. Check compiled output uses correct imports
+cat dist/index.js | head -20
+# Verify import/require statements match module type
+
+# 9. Test server manually
+node dist/index.js
+# Should start without import errors
+
+# 10. If using ES modules, ensure .js extensions in imports
+# TypeScript may require: import { x } from './file.js'
+# Update imports and rebuild if needed
+```
+
+---
+
+### Getting Additional Help
+
+If you encounter an issue not covered here:
+
+1. **Check server logs:**
+   - MCP Inspector: Look at console output in terminal
+   - Claude Code: Check `~/Library/Logs/Claude/mcp*.log` (macOS)
+
+2. **Enable debug logging:**
+   ```bash
+   NODE_ENV=development node dist/index.js
+   ```
+
+3. **Verify system requirements:**
+   - Node.js ≥18.0.0
+   - npm ≥7.0.0
+   - Sufficient disk space (100MB+)
+   - Network connectivity to Google APIs
+
+4. **Check the GitHub repository:**
+   - Look for similar issues: https://github.com/your-org/notebooklm-mcp/issues
+   - Review recent commits for bug fixes
+   - Check README for updated setup instructions
+
+5. **Collect diagnostic information:**
+   ```bash
+   # System info
+   node --version
+   npm --version
+   uname -a  # macOS/Linux
+
+   # Build info
+   ls -la dist/
+   npm list --depth=0
+
+   # Configuration
+   cat package.json | jq '{name, version, dependencies}'
+   ls -la ~/.notebooklm-mcp/
+   ```
+
+6. **Create a minimal reproduction:**
+   - Isolate the specific failing operation
+   - Test with minimal metadata (only required fields)
+   - Try operation in MCP Inspector (simpler than Claude Code)
 
 ---
