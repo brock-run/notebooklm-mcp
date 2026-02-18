@@ -894,3 +894,575 @@ Before proceeding to Phase 3, verify all components are properly configured:
 **If all criteria are met:** Phase 2 is complete! You're ready for end-to-end workflow testing in Phase 3.
 
 **If any criteria fails:** Review the corresponding step above or check the troubleshooting section.
+---
+
+## Phase 3: End-to-End Workflows (15-20 minutes)
+
+**Goal:** Test complete usage scenarios that demonstrate the NotebookLM MCP server working end-to-end with real metadata, notebooks, and API interactions.
+
+**What You'll Test:**
+- ✅ Creating notebooks with validated metadata
+- ✅ Managing metadata lifecycle (create, read, update, delete)
+- ✅ Adding sources to notebooks
+- ✅ Cache management and performance
+- ✅ Error handling and validation
+
+**Why This Matters:** These workflows simulate real-world usage patterns. If these scenarios work, the server is production-ready.
+
+**Prerequisites:**
+- Phase 1 complete (metadata validation working)
+- Phase 2 complete (OAuth configured and Claude Code integrated)
+- Active NotebookLM account with API access
+
+---
+
+### Workflow 1: Create Research Notebook (6 steps)
+
+**Scenario:** You're starting a new AI research project and want to create a NotebookLM notebook with proper metadata tracking.
+
+**Goal:** Demonstrate the full notebook creation workflow with metadata validation, storage, and retrieval.
+
+**Time:** 5-7 minutes
+
+---
+
+#### Step 1: Validate Metadata Before Creation
+
+**In Claude Code, ask:**
+
+> "Validate this metadata for a new AI research notebook:
+> ```json
+> {
+>   "metadata": {
+>     "type": "notebook-source",
+>     "project": "AI Research",
+>     "status": "active",
+>     "area": "machine-learning",
+>     "tags": ["research", "ai", "deep-learning"]
+>   }
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_validate_metadata`
+- Returns `valid: true` with no errors
+
+**Expected response:**
+```json
+{
+  "valid": true,
+  "errors": [],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:**
+- Validation succeeds
+- No errors or warnings
+- Response confirms metadata structure is correct
+
+**Why this matters:** Validating metadata before creation prevents errors downstream and ensures data quality from the start.
+
+---
+
+#### Step 2: Create Notebook with Metadata
+
+**In Claude Code, ask:**
+
+> "Create a new NotebookLM notebook titled 'Deep Learning Research 2026' with this metadata:
+> ```json
+> {
+>   "type": "notebook-source",
+>   "project": "AI Research",
+>   "status": "active",
+>   "area": "machine-learning",
+>   "tags": ["research", "ai", "deep-learning"]
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_create_notebook` with title
+- Returns notebook object with `notebookId`
+- Then calls `notebooklm_store_metadata` to save metadata
+
+**Expected response structure:**
+```json
+{
+  "notebookId": "notebook-abc123xyz",
+  "title": "Deep Learning Research 2026",
+  "created": "2026-02-18T10:30:00Z"
+}
+```
+
+**✅ Pass Criteria:**
+- Notebook created successfully
+- `notebookId` returned (format: `notebook-{alphanumeric}`)
+- Metadata stored automatically
+- No errors in creation or storage
+
+**Save the notebookId:** You'll need this for subsequent steps. Example: `notebook-abc123xyz`
+
+**Why this matters:** Demonstrates the integration between notebook creation and metadata management.
+
+---
+
+#### Step 3: Verify Metadata Storage
+
+**In Claude Code, ask:**
+
+> "Retrieve the metadata for notebook ID `notebook-abc123xyz`"
+
+**Replace `notebook-abc123xyz` with your actual notebook ID from Step 2.**
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_get_metadata` with the notebook ID
+- Returns the stored metadata with auto-generated timestamps
+
+**Expected response:**
+```json
+{
+  "notebookId": "notebook-abc123xyz",
+  "type": "notebook-source",
+  "project": "AI Research",
+  "status": "active",
+  "area": "machine-learning",
+  "tags": ["research", "ai", "deep-learning"],
+  "created": "2026-02-18T10:30:15Z",
+  "modified": "2026-02-18T10:30:15Z"
+}
+```
+
+**✅ Pass Criteria:**
+- Metadata retrieved successfully
+- All fields match what was stored in Step 2
+- `created` and `modified` timestamps are present and identical (first creation)
+- `notebookId` matches the notebook created in Step 2
+
+**Why this matters:** Confirms metadata persists correctly and can be retrieved by notebook ID.
+
+---
+
+#### Step 4: List All Stored Metadata
+
+**In Claude Code, ask:**
+
+> "List all stored notebook metadata entries"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_list_metadata`
+- Returns array of all stored metadata entries
+
+**Expected response:**
+```json
+{
+  "entries": [
+    {
+      "notebookId": "notebook-abc123xyz",
+      "type": "notebook-source",
+      "project": "AI Research",
+      "status": "active",
+      "area": "machine-learning",
+      "tags": ["research", "ai", "deep-learning"],
+      "created": "2026-02-18T10:30:15Z",
+      "modified": "2026-02-18T10:30:15Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+**✅ Pass Criteria:**
+- At least one entry present (the notebook from Step 2)
+- Entry contains all expected fields
+- `total` count matches number of entries
+- No errors returned
+
+**Why this matters:** Demonstrates the ability to enumerate all tracked notebooks, useful for dashboards and reporting.
+
+---
+
+#### Step 5: Update Notebook Status
+
+**In Claude Code, ask:**
+
+> "Update the metadata for notebook `notebook-abc123xyz` to change status to 'in-progress' and add tag 'transformer-models'"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_get_metadata` to fetch current metadata
+- Modifies the metadata (changes `status`, adds to `tags` array)
+- Calls `notebooklm_store_metadata` with updated metadata
+- Returns confirmation
+
+**Expected response:**
+```json
+{
+  "notebookId": "notebook-abc123xyz",
+  "type": "notebook-source",
+  "project": "AI Research",
+  "status": "in-progress",
+  "area": "machine-learning",
+  "tags": ["research", "ai", "deep-learning", "transformer-models"],
+  "created": "2026-02-18T10:30:15Z",
+  "modified": "2026-02-18T10:32:45Z"
+}
+```
+
+**✅ Pass Criteria:**
+- Status changed to `in-progress`
+- Tag `transformer-models` added to tags array
+- `modified` timestamp updated (newer than `created`)
+- `created` timestamp unchanged
+- All other fields preserved
+
+**Why this matters:** Demonstrates metadata mutability and timestamp tracking for change history.
+
+---
+
+#### Step 6: Verify Cache Performance
+
+**In Claude Code, ask:**
+
+> "Show me the cache statistics for the metadata store"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_get_cache_stats`
+- Returns cache hit/miss statistics and entry count
+
+**Expected response:**
+```json
+{
+  "entries": 1,
+  "hits": 2,
+  "misses": 1,
+  "hitRate": 0.67,
+  "memoryUsageKB": 2.4
+}
+```
+
+**✅ Pass Criteria:**
+- `entries` count is at least 1
+- `hits` and `misses` are non-negative integers
+- `hitRate` is between 0 and 1
+- `memoryUsageKB` is a positive number
+
+**Why this matters:** Demonstrates that caching is working and improving performance by reducing redundant API calls.
+
+---
+
+**Workflow 1 Complete!**
+
+You've successfully:
+- ✅ Validated metadata before creation
+- ✅ Created a notebook with metadata
+- ✅ Retrieved stored metadata by ID
+- ✅ Listed all metadata entries
+- ✅ Updated metadata with status and tag changes
+- ✅ Verified cache performance
+
+**Next:** Proceed to Workflow 2 to test the complete metadata lifecycle.
+
+---
+
+### Workflow 2: Metadata Lifecycle (6 steps)
+
+**Scenario:** You need to manage multiple notebooks with different metadata configurations, test validation edge cases, and clean up test data.
+
+**Goal:** Demonstrate comprehensive metadata management including creation, validation, updates, deletion, and error handling.
+
+**Time:** 5-7 minutes
+
+---
+
+#### Step 1: Create Multiple Notebooks with Varied Metadata
+
+**In Claude Code, ask:**
+
+> "Create three notebooks with these metadata configurations:
+>
+> 1. Title: 'Product Requirements' with metadata:
+> ```json
+> {
+>   "type": "notebook-source",
+>   "project": "Product Planning",
+>   "status": "active",
+>   "area": "product-management",
+>   "tags": ["requirements", "planning"]
+> }
+> ```
+>
+> 2. Title: 'Design Archive' with metadata:
+> ```json
+> {
+>   "type": "notebook-source",
+>   "project": "Design System",
+>   "status": "archived",
+>   "area": "design",
+>   "tags": ["archived", "design-system"]
+> }
+> ```
+>
+> 3. Title: 'Code Snippets Collection' with metadata:
+> ```json
+> {
+>   "type": "notebook-source",
+>   "project": "Engineering",
+>   "status": "reference",
+>   "area": "software-engineering",
+>   "tags": ["code", "reference", "snippets"]
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code creates each notebook sequentially
+- Each notebook gets a unique `notebookId`
+- Metadata stored for all three notebooks
+
+**Expected response structure:**
+```json
+{
+  "created": [
+    {
+      "notebookId": "notebook-prod123",
+      "title": "Product Requirements"
+    },
+    {
+      "notebookId": "notebook-arch456",
+      "title": "Design Archive"
+    },
+    {
+      "notebookId": "notebook-code789",
+      "title": "Code Snippets Collection"
+    }
+  ]
+}
+```
+
+**✅ Pass Criteria:**
+- All three notebooks created successfully
+- Each has unique `notebookId`
+- Metadata stored for all notebooks
+- No validation errors
+
+**Save all three notebook IDs:** You'll need them for subsequent steps.
+
+---
+
+#### Step 2: Query Metadata by Status
+
+**In Claude Code, ask:**
+
+> "List all notebooks with status 'active'"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_list_metadata`
+- Filters results by `status: "active"`
+- Returns matching entries
+
+**Expected response:**
+```json
+{
+  "entries": [
+    {
+      "notebookId": "notebook-abc123xyz",
+      "project": "AI Research",
+      "status": "active",
+      "area": "machine-learning"
+    },
+    {
+      "notebookId": "notebook-prod123",
+      "project": "Product Planning",
+      "status": "active",
+      "area": "product-management"
+    }
+  ],
+  "total": 2
+}
+```
+
+**✅ Pass Criteria:**
+- Returns only notebooks with `status: "active"`
+- Includes the notebook from Workflow 1 (if still active) and Product Requirements from Step 1
+- No notebooks with other statuses (`archived`, `reference`, `in-progress`) included
+- `total` count matches number of returned entries
+
+**Why this matters:** Demonstrates metadata filtering capabilities for organizing and querying notebooks.
+
+---
+
+#### Step 3: Test Invalid Metadata Rejection
+
+**In Claude Code, ask:**
+
+> "Validate this metadata with an invalid status:
+> ```json
+> {
+>   "metadata": {
+>     "type": "notebook-source",
+>     "project": "Test Project",
+>     "status": "pending",
+>     "tags": ["test"]
+>   }
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_validate_metadata`
+- Validation fails due to invalid status value
+
+**Expected response:**
+```json
+{
+  "valid": false,
+  "errors": [
+    "Invalid status: must be one of active, archived, reference, in-progress"
+  ],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:**
+- Validation returns `valid: false`
+- Error message clearly states the valid status values
+- Error mentions that `pending` is not valid
+
+**Why this matters:** Confirms that schema validation catches invalid enum values before they reach the API.
+
+---
+
+#### Step 4: Update Metadata with Custom Fields
+
+**In Claude Code, ask:**
+
+> "Update the metadata for notebook `notebook-prod123` to add custom fields:
+> ```json
+> {
+>   "customFields": {
+>     "priority": "high",
+>     "stakeholder": "Product Team",
+>     "dueDate": "2026-03-15"
+>   }
+> }
+> ```"
+
+**Expected behavior:**
+- Claude Code retrieves current metadata
+- Merges `customFields` into existing metadata
+- Stores updated metadata
+
+**Expected response:**
+```json
+{
+  "notebookId": "notebook-prod123",
+  "type": "notebook-source",
+  "project": "Product Planning",
+  "status": "active",
+  "area": "product-management",
+  "tags": ["requirements", "planning"],
+  "customFields": {
+    "priority": "high",
+    "stakeholder": "Product Team",
+    "dueDate": "2026-03-15"
+  },
+  "created": "2026-02-18T10:35:00Z",
+  "modified": "2026-02-18T10:38:20Z"
+}
+```
+
+**✅ Pass Criteria:**
+- `customFields` added successfully
+- All original fields preserved
+- `modified` timestamp updated
+- Custom fields structure matches input
+
+**Why this matters:** Demonstrates extensibility through custom fields for domain-specific metadata.
+
+---
+
+#### Step 5: Delete Notebook Metadata
+
+**In Claude Code, ask:**
+
+> "Delete the metadata for notebook `notebook-arch456` (Design Archive)"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_delete_metadata` with the notebook ID
+- Metadata removed from store
+- Returns confirmation
+
+**Expected response:**
+```json
+{
+  "deleted": true,
+  "notebookId": "notebook-arch456"
+}
+```
+
+**✅ Pass Criteria:**
+- Deletion succeeds with `deleted: true`
+- Confirms correct `notebookId`
+
+**Verify deletion:**
+
+Ask Claude Code to list all metadata again:
+
+> "List all stored notebook metadata"
+
+**Expected:** The deleted notebook (`notebook-arch456`) should NOT appear in the list.
+
+**Why this matters:** Demonstrates metadata cleanup capabilities for notebooks that no longer need tracking.
+
+---
+
+#### Step 6: Clear Cache and Verify Reset
+
+**In Claude Code, ask:**
+
+> "Clear the metadata cache and show me the updated cache statistics"
+
+**Expected behavior:**
+- Claude Code calls `notebooklm_clear_cache`
+- Cache cleared (all entries removed from memory)
+- Then calls `notebooklm_get_cache_stats`
+
+**Expected response:**
+```json
+{
+  "cacheCleared": true,
+  "previousEntries": 3
+}
+```
+
+**Then cache stats:**
+```json
+{
+  "entries": 0,
+  "hits": 0,
+  "misses": 0,
+  "hitRate": 0,
+  "memoryUsageKB": 0.1
+}
+```
+
+**✅ Pass Criteria:**
+- Cache clear succeeds
+- `previousEntries` shows how many entries were cleared
+- Cache stats reset to zero (or near-zero memory usage)
+- Next metadata operations will repopulate cache
+
+**Why this matters:** Demonstrates cache management for troubleshooting or forcing fresh data loads.
+
+---
+
+**Workflow 2 Complete!**
+
+You've successfully:
+- ✅ Created multiple notebooks with varied metadata
+- ✅ Queried metadata by status field
+- ✅ Tested validation with invalid data
+- ✅ Updated metadata with custom fields
+- ✅ Deleted metadata entries
+- ✅ Cleared and verified cache reset
+
+**Next:** Proceed to Workflow 3 to test source management and audio generation.
+
+---
