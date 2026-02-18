@@ -200,3 +200,110 @@ MCP Inspector running at http://localhost:6274
 ```
 
 **✅ Pass Criteria:** `valid: false` with clear error about invalid status
+
+---
+
+### Test Case 4: Missing All Required Fields ❌
+
+**Goal:** Verify validator finds all missing required fields even when optional fields are present.
+
+**In the MCP Inspector, call `notebooklm_validate_metadata` with:**
+
+```json
+{
+  "metadata": {
+    "tags": ["test"],
+    "area": "research"
+  }
+}
+```
+
+**Expected result:**
+```json
+{
+  "valid": false,
+  "errors": [
+    "Missing required field: type",
+    "Missing required field: project",
+    "Missing required field: status"
+  ],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:** `valid: false` with errors for all three missing required fields (type, project, status)
+
+---
+
+### Test Case 5: Empty Metadata Object ❌
+
+**Goal:** Verify validator handles completely empty metadata.
+
+**In the MCP Inspector, call `notebooklm_validate_metadata` with:**
+
+```json
+{
+  "metadata": {}
+}
+```
+
+**Expected result:**
+```json
+{
+  "valid": false,
+  "errors": [
+    "Missing required field: type",
+    "Missing required field: project",
+    "Missing required field: status"
+  ],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:** `valid: false` with errors for all three required fields
+
+---
+
+### Test Case 6: Minimal Valid Metadata ✅
+
+**Goal:** Confirm validator accepts metadata with only required fields.
+
+**In the MCP Inspector, call `notebooklm_validate_metadata` with:**
+
+```json
+{
+  "metadata": {
+    "type": "notebook-source",
+    "project": "Minimal Project",
+    "status": "active"
+  }
+}
+```
+
+**Expected result:**
+```json
+{
+  "valid": true,
+  "errors": [],
+  "warnings": []
+}
+```
+
+**✅ Pass Criteria:** `valid: true` with no errors or warnings
+
+---
+
+### Phase 1 Success Criteria
+
+Before proceeding to Phase 2, verify that:
+
+- [ ] **Test Case 1** (Valid Metadata): Returns `valid: true`
+- [ ] **Test Case 2** (Missing Required Field): Returns `valid: false` with errors for missing type and status
+- [ ] **Test Case 3** (Invalid Status Value): Returns `valid: false` with enum error
+- [ ] **Test Case 4** (Missing All Required Fields): Returns `valid: false` with errors for type, project, and status
+- [ ] **Test Case 5** (Empty Metadata Object): Returns `valid: false` with errors for all required fields
+- [ ] **Test Case 6** (Minimal Valid Metadata): Returns `valid: true`
+
+**If all test cases pass:** The metadata validation logic is working correctly. Stop the MCP Inspector (Ctrl+C) and proceed to Phase 2.
+
+**If any test case fails:** Check the troubleshooting section or review the validator implementation in `src/validators/schema.ts`.
