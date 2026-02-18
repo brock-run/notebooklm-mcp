@@ -20,7 +20,7 @@ This guide walks you through verifying that the NotebookLM MCP server works corr
 
 Before starting, ensure you have:
 
-- **Node.js** ≥16.0.0 (`node --version` to check)
+- **Node.js** ≥18.0.0 (`node --version` to check)
 - **npm** ≥7.0.0 (`npm --version` to check)
 - **git** installed
 - **Claude Code** installed and configured
@@ -38,7 +38,7 @@ This guide is organized into three progressive phases:
 | **2. Setup & Configuration** | OAuth and Claude Code integration | 10-15 min | Phase 1 complete |
 | **3. End-to-End Workflows** | Real usage scenarios | 15-20 min | Phase 2 complete |
 
-Each phase builds on the previous one. If you encounter issues in an early phase, use the Troubleshooting Guide before proceeding.
+Each phase builds on the previous one. If you encounter issues in an early phase, check the troubleshooting sections below if you encounter issues.
 
 ## Quick Start
 
