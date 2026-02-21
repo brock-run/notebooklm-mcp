@@ -77,6 +77,31 @@ This will:
 2. Request permissions for NotebookLM, Google Docs, and Drive
 3. Save credentials to `~/.notebooklm-mcp/credentials.json`
 
+## Manual Testing
+
+**Before using the MCP server in production**, we recommend following the manual testing guide to verify everything works correctly.
+
+👉 **[Complete Manual Testing Guide](docs/MANUAL_TESTING_GUIDE.md)**
+
+The guide walks you through:
+- **Phase 1:** No-auth metadata validation (5-10 min)
+- **Phase 2:** OAuth setup and Claude Code integration (10-15 min)
+- **Phase 3:** End-to-end workflow testing (15-20 min)
+
+**Quick test** (after installation):
+
+```bash
+# Build the server
+npm run build
+
+# Run automated tests
+npm test
+
+# Expected: 89 tests passing (10 test suites)
+```
+
+For detailed testing including OAuth and Claude Code integration, see the [Manual Testing Guide](docs/MANUAL_TESTING_GUIDE.md).
+
 ## Usage
 
 ### Start MCP Server
